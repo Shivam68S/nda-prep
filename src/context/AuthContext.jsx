@@ -72,6 +72,9 @@ export function AuthProvider({ children }) {
       name: profileData.name || "Google User",
       email: profileData.email || "",
       picture: profileData.picture || "",
+      // Google asserts the email is verified; trust its claim (defaults to true
+      // since Google only returns profiles for verified Google accounts).
+      emailVerified: profileData.email_verified ?? true,
       provider: "google",
       createdAt: new Date().toISOString(),
     };

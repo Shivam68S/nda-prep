@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useGoogleLogin } from "@react-oauth/google";
 import { useAuth } from "../context/AuthContext";
@@ -15,12 +15,20 @@ function Login() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { signup, login, googleSignIn } = useAuth();
+  const { signup, login, googleSignIn, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const redirectTo = location.state?.from || "/";
+
+  // Already signed in? Don't show the login form — bounce to the target.
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(redirectTo, { replace: true });
+    }
+  }, [isAuthenticated, navigate, redirectTo]);
 
   const resetForm = () => {
     setName("");
@@ -99,9 +107,12 @@ function Login() {
         }
       } catch (err) {
         setError("Google sign-in failed. Please try again.");
+      } finally {
+        setGoogleLoading(false);
       }
     },
     onError: () => {
+      setGoogleLoading(false);
       setError("Google sign-in was cancelled or failed. Please try again.");
     },
   });
@@ -109,6 +120,7 @@ function Login() {
   const handleGoogleSignIn = () => {
     setError("");
     setSuccess("");
+    setGoogleLoading(true);
     googleLogin();
   };
 
@@ -249,9 +261,14 @@ function Login() {
             className="login-auth-google staggered-item"
             style={{ animationDelay: "1.0s" }}
             onClick={handleGoogleSignIn}
+            disabled={googleLoading}
           >
             <FaGoogle className="login-auth-google-icon" />
-            {isSignup ? "Sign up with Google" : "Login with Google"}
+            {googleLoading
+              ? "Connecting to Google..."
+              : isSignup
+              ? "Sign up with Google"
+              : "Login with Google"}
           </button>
 
           <p className="login-auth-toggle-text staggered-item" style={{ animationDelay: "1.1s" }}>
