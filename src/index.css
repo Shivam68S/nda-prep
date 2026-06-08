@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html, body, #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    @apply bg-white text-gray-900;
+  }
+
+  .dark body, .dark #root {
+    @apply bg-transparent text-gray-100;
+  }
+  
+  /* Prevent gradient text clipping on the right edge: make bg-clip-text
+     render as an inline-block and add a tiny right padding so the last glyph
+     is not visually cut off. This is intentionally small to preserve layout
+     while fixing clipped letters. */
+  .bg-clip-text {
+    display: inline-block;
+    overflow: visible;
+    padding-right: 0.12em; /* ~10% of font size; small visual nudge */
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    transform: translateZ(0);
+    -webkit-font-smoothing: antialiased;
+  }
+}
