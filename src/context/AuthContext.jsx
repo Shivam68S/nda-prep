@@ -1,93 +1,80 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { api, setAccessToken } from "../api/client";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const stored = localStorage.getItem("lumina_user");
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  // `loading` is true until we've tried to restore a session on first load, so
+  // ProtectedRoute doesn't bounce an authenticated user to /login on refresh.
+  const [loading, setLoading] = useState(true);
 
   const isAuthenticated = !!user;
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem("lumina_user", JSON.stringify(user));
-    } else {
-      localStorage.removeItem("lumina_user");
-    }
-  }, [user]);
-
-  // Sign up with mobile + password
-  const signup = ({ name, mobile, password }) => {
-    // Get existing users list
-    const users = JSON.parse(localStorage.getItem("lumina_users") || "[]");
-
-    // Check if mobile already registered
-    const existing = users.find((u) => u.mobile === mobile);
-    if (existing) {
-      return { success: false, message: "This mobile number is already registered. Please login instead." };
-    }
-
-    const newUser = {
-      id: Date.now().toString(),
-      name,
-      mobile,
-      password,
-      provider: "mobile",
-      createdAt: new Date().toISOString(),
+    let active = true;
+    api
+      .refresh()
+      .then((data) => {
+        if (active && data) setUser(data.user);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, []);
 
-    users.push(newUser);
-    localStorage.setItem("lumina_users", JSON.stringify(users));
-
-    // Auto-login after signup
-    const { password: _, ...safeUser } = newUser;
-    setUser(safeUser);
-    return { success: true };
-  };
-
-  // Login with mobile + password
-  const login = ({ mobile, password }) => {
-    const users = JSON.parse(localStorage.getItem("lumina_users") || "[]");
-    const found = users.find((u) => u.mobile === mobile && u.password === password);
-
-    if (!found) {
-      return { success: false, message: "Invalid mobile number or password." };
+  const signup = async ({ name, mobile, password }) => {
+    try {
+      const data = await api.signup({ name, mobile, password });
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: err.message };
     }
-
-    const { password: _, ...safeUser } = found;
-    setUser(safeUser);
-    return { success: true };
   };
 
-  // Google sign-in — accepts real profile from Google OAuth
-  const googleSignIn = (profileData = {}) => {
-    const googleUser = {
-      id: "google_" + (profileData.sub || profileData.id || Date.now().toString()),
-      name: profileData.name || "Google User",
-      email: profileData.email || "",
-      picture: profileData.picture || "",
-      // Google asserts the email is verified; trust its claim (defaults to true
-      // since Google only returns profiles for verified Google accounts).
-      emailVerified: profileData.email_verified ?? true,
-      provider: "google",
-      createdAt: new Date().toISOString(),
-    };
-    setUser(googleUser);
-    return { success: true };
+  const login = async ({ mobile, password }) => {
+    try {
+      const data = await api.login({ mobile, password });
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
   };
 
-  const logout = () => {
+  // Receives the Google access token from @react-oauth/google; the backend
+  // verifies it and returns our own session.
+  const googleSignIn = async (googleAccessToken) => {
+    try {
+      const data = await api.google(googleAccessToken);
+      setAccessToken(data.accessToken);
+      setUser(data.user);
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* best-effort; clear local state regardless */
+    }
+    setAccessToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, signup, login, googleSignIn, logout }}>
+    <AuthContext.Provider
+      value={{ user, isAuthenticated, loading, signup, login, googleSignIn, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
