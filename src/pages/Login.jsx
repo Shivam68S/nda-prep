@@ -16,6 +16,7 @@ function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const { signup, login, googleSignIn, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -48,8 +49,13 @@ function Login() {
 
   const validateMobile = (num) => /^[0-9]{10}$/.test(num);
 
-  const handleSubmit = (e) => {
+  // At least 8 chars, with a letter and a number.
+  const validatePassword = (pw) =>
+    pw.length >= 8 && /[A-Za-z]/.test(pw) && /[0-9]/.test(pw);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError("");
     setSuccess("");
 
@@ -58,8 +64,8 @@ function Login() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (!validatePassword(password)) {
+      setError("Password must be at least 8 characters and include a letter and a number.");
       return;
     }
 
@@ -73,19 +79,29 @@ function Login() {
         return;
       }
 
-      const result = signup({ name: name.trim(), mobile, password });
-      if (result.success) {
-        setSuccess("Account created successfully! Redirecting...");
-        setTimeout(() => navigate(redirectTo, { replace: true }), 800);
-      } else {
-        setError(result.message);
+      setSubmitting(true);
+      try {
+        const result = await signup({ name: name.trim(), mobile, password });
+        if (result.success) {
+          setSuccess("Account created successfully! Redirecting...");
+          setTimeout(() => navigate(redirectTo, { replace: true }), 800);
+        } else {
+          setError(result.message);
+        }
+      } finally {
+        setSubmitting(false);
       }
     } else {
-      const result = login({ mobile, password });
-      if (result.success) {
-        navigate(redirectTo, { replace: true });
-      } else {
-        setError(result.message);
+      setSubmitting(true);
+      try {
+        const result = await login({ mobile, password });
+        if (result.success) {
+          navigate(redirectTo, { replace: true });
+        } else {
+          setError(result.message);
+        }
+      } finally {
+        setSubmitting(false);
       }
     }
   };
@@ -93,19 +109,16 @@ function Login() {
   const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
-        const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-          headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-        });
-
-        if (!res.ok) throw new Error("Failed to fetch Google profile");
-
-        const profile = await res.json();
-        const result = googleSignIn(profile);
+        // Hand the Google access token to our backend, which verifies it
+        // server-side and returns our own session.
+        const result = await googleSignIn(tokenResponse.access_token);
         if (result.success) {
           setSuccess("Signed in with Google! Redirecting...");
           setTimeout(() => navigate(redirectTo, { replace: true }), 600);
+        } else {
+          setError(result.message || "Google sign-in failed. Please try again.");
         }
-      } catch (err) {
+      } catch {
         setError("Google sign-in failed. Please try again.");
       } finally {
         setGoogleLoading(false);
@@ -247,8 +260,8 @@ function Login() {
             {error && <div className="login-auth-error staggered-item" style={{ animationDelay: "0.7s" }}>{error}</div>}
             {success && <div className="login-auth-success staggered-item" style={{ animationDelay: "0.7s" }}>{success}</div>}
 
-            <button type="submit" className="login-auth-submit staggered-item" style={{ animationDelay: "0.8s" }}>
-              {isSignup ? "Create Account" : "Login"}
+            <button type="submit" className="login-auth-submit staggered-item" style={{ animationDelay: "0.8s" }} disabled={submitting}>
+              {submitting ? "Please wait..." : isSignup ? "Create Account" : "Login"}
             </button>
           </form>
 
