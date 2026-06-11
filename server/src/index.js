@@ -21,7 +21,12 @@ app.set("trust proxy", 1);
 app.use(helmet());
 app.use(
   cors({
-    origin: env.clientOrigin,
+    origin(origin, cb) {
+      // Allow non-browser / same-origin requests (no Origin header) and any
+      // whitelisted frontend origin. Everything else is rejected.
+      if (!origin || env.clientOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error(`Origin not allowed by CORS: ${origin}`));
+    },
     credentials: true, // allow the refresh cookie to flow
   })
 );

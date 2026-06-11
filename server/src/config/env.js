@@ -23,7 +23,13 @@ export const env = {
   accessTtl: process.env.ACCESS_TOKEN_TTL || "15m",
   refreshTtlDays: parseInt(process.env.REFRESH_TOKEN_TTL_DAYS || "30", 10),
   googleClientId: required("GOOGLE_CLIENT_ID"),
-  clientOrigin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+  // One or more allowed frontend origins. Accepts a comma-separated list so
+  // you can whitelist both your production URL and Vercel preview deploys, e.g.
+  //   CLIENT_ORIGIN=https://nda-prep.vercel.app,https://nda-prep-git-dev.vercel.app
+  clientOrigins: (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
   cookieDomain: process.env.COOKIE_DOMAIN || undefined,
 };
 
